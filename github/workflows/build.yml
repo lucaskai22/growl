@@ -1,0 +1,41 @@
+name: Build Growl Knob (Windows + Mac)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+
+      # Mac: se comprime con ditto para conservar permisos del bundle .vst3
+      - name: Empaquetar (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          cd build/GrowlKnob_artefacts/Release/VST3
+          ditto -c -k --keepParent "Growl Knob.vst3" "$GITHUB_WORKSPACE/GrowlKnob-VST3-mac.zip"
+
+      - name: Empaquetar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/GrowlKnob_artefacts/Release/VST3/Growl Knob.vst3" -DestinationPath GrowlKnob-VST3-windows.zip
+
+      - name: Subir resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrowlKnob-VST3-${{ runner.os }}
+          path: GrowlKnob-VST3-*.zip
